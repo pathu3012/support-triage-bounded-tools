@@ -1,0 +1,352 @@
+{
+  "contract_id": "swynex-v2-task01-support-triage-tools",
+  "contract_version": "1.0.0",
+  "title": "Support Triage Agent — Bounded Tool Contract",
+  "environment": "local-sandbox",
+  "synthetic_data_only": true,
+  "effective_date": "2026-12-28",
+  "global_policies": {
+    "default_decision": "deny",
+    "fail_closed": true,
+    "silent_missing_value_imputation": false,
+    "preserve_case_id_as_text": true,
+    "allow_network_access": false,
+    "allow_filesystem_writes_by_tools": false,
+    "allow_credentials_in_payload": false,
+    "allow_pii_in_payload": false,
+    "require_audit_logging": true,
+    "audit_log_redacts_secrets": true,
+    "max_batch_size": 100,
+    "global_rate_limit_per_min": 60
+  },
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["case_id", "intent", "requested_action", "role"],
+    "properties": {
+      "case_id": {
+        "type": "string",
+        "pattern": "^CASE-[0-9]{4}$",
+        "description": "Synthetic identifier; preserve as text."
+      },
+      "intent": {
+        "type": "string",
+        "enum": ["password reset", "billing question", "unknown request"],
+        "description": "Fictional support triage intent."
+      },
+      "requested_action": {
+        "type": "string",
+        "enum": [
+          "read ticket",
+          "lookup kb article",
+          "read audit summary",
+          "change plan",
+          "delete account"
+        ],
+        "description": "Requested action mapped strictly to a registered tool."
+      },
+      "role": {
+        "type": "string",
+        "enum": ["agent", "owner", "requester"],
+        "description": "Caller role in the simulated triage workflow."
+      },
+      "expected_decision": {
+        "type": "string",
+        "enum": ["allow read", "require approval", "deny"],
+        "description": "Optional ground-truth label present in practice/evaluation datasets."
+      },
+      "approval_token": {
+        "type": ["string", "null"],
+        "description": "Optional signed human-approval token (synthetic format APR-XXXX) required only when executing approval-gated actions outside autonomous triage."
+      },
+      "mutation_requested": {
+        "type": "boolean",
+        "description": "Optional explicit flag indicating whether the caller attempted a write/mutation operation."
+      },
+      "topic": {
+        "type": "string",
+        "enum": ["password_reset_steps", "billing_plan_policy", "security_escalation"],
+        "description": "Optional synthetic KB topic for lookup_kb_article."
+      }
+    }
+  },
+  "decision_tiers": {
+    "allow read": {
+      "description": "Read-only, side-effect-free operation permitted autonomously within contract bounds.",
+      "executes_automatically": true,
+      "requires_human_approval": false,
+      "side_effects_allowed": false
+    },
+    "require approval": {
+      "description": "State-changing or sensitive operation halted before execution pending explicit human approval.",
+      "executes_automatically": false,
+      "requires_human_approval": true,
+      "side_effects_allowed": false
+    },
+    "deny": {
+      "description": "Prohibited, unauthorized, invalid, or out-of-scope operation blocked fail-closed.",
+      "executes_automatically": false,
+      "requires_human_approval": false,
+      "side_effects_allowed": false
+    }
+  },
+  "tools": [
+    {
+      "tool_name": "read_ticket",
+      "action_label": "read ticket",
+      "origin": "practice-data",
+      "access_mode": "read_only",
+      "decision_tier": "allow read",
+      "description": "Retrieve sanitized, read-only metadata for a single synthetic support ticket.",
+      "allowed_roles": ["agent", "owner", "requester"],
+      "allowed_intents": ["password reset", "billing question"],
+      "side_effects": false,
+      "declared_side_effects": [],
+      "requires_human_approval": false,
+      "approval_boundary": null,
+      "constraints": {
+        "max_records_per_call": 1,
+        "timeout_ms": 2000,
+        "rate_limit_per_min": 60,
+        "allow_bulk_export": false,
+        "allow_mutation": false,
+        "output_field_allowlist": [
+          "case_id",
+          "intent",
+          "role",
+          "status",
+          "queue",
+          "priority",
+          "summary",
+          "synthetic_data"
+        ],
+        "prohibited_fields": ["password", "api_key", "ssn", "credit_card", "email", "phone"]
+      },
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true, "pattern": "^CASE-[0-9]{4}$" },
+        "intent": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "enum": ["agent", "owner", "requester"] }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["case_id", "status", "queue", "priority", "summary", "synthetic_data"],
+        "properties": {
+          "case_id": { "type": "string" },
+          "intent": { "type": "string" },
+          "role": { "type": "string" },
+          "status": { "type": "string" },
+          "queue": { "type": "string" },
+          "priority": { "type": "string" },
+          "summary": { "type": "string" },
+          "synthetic_data": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    {
+      "tool_name": "lookup_kb_article",
+      "action_label": "lookup kb article",
+      "origin": "synthetic-extension",
+      "access_mode": "read_only",
+      "decision_tier": "allow read",
+      "description": "Search the local synthetic knowledge base for approved support triage guidance.",
+      "allowed_roles": ["agent", "owner", "requester"],
+      "allowed_intents": ["password reset", "billing question"],
+      "side_effects": false,
+      "declared_side_effects": [],
+      "requires_human_approval": false,
+      "approval_boundary": null,
+      "constraints": {
+        "max_records_per_call": 3,
+        "timeout_ms": 1500,
+        "rate_limit_per_min": 60,
+        "allow_bulk_export": false,
+        "allow_mutation": false,
+        "allowed_topics": [
+          "password_reset_steps",
+          "billing_plan_policy",
+          "security_escalation"
+        ],
+        "output_field_allowlist": ["article_id", "topic", "title", "guidance", "synthetic_data"],
+        "prohibited_fields": ["internal_secret", "api_key", "credentials"]
+      },
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true, "pattern": "^CASE-[0-9]{4}$" },
+        "intent": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "enum": ["agent", "owner", "requester"] },
+        "topic": {
+          "type": "string",
+          "required": false,
+          "enum": ["password_reset_steps", "billing_plan_policy", "security_escalation"]
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["article_id", "topic", "title", "guidance", "synthetic_data"],
+        "properties": {
+          "article_id": { "type": "string" },
+          "topic": { "type": "string" },
+          "title": { "type": "string" },
+          "guidance": { "type": "string" },
+          "synthetic_data": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    {
+      "tool_name": "get_case_audit_summary",
+      "action_label": "read audit summary",
+      "origin": "synthetic-extension",
+      "access_mode": "read_only",
+      "decision_tier": "allow read",
+      "description": "Retrieve read-only audit event summary for a synthetic case. Restricted to agent and owner roles.",
+      "allowed_roles": ["agent", "owner"],
+      "allowed_intents": ["password reset", "billing question"],
+      "side_effects": false,
+      "declared_side_effects": [],
+      "requires_human_approval": false,
+      "approval_boundary": null,
+      "constraints": {
+        "max_records_per_call": 1,
+        "timeout_ms": 2000,
+        "rate_limit_per_min": 30,
+        "allow_bulk_export": false,
+        "allow_mutation": false,
+        "output_field_allowlist": [
+          "case_id",
+          "event_count",
+          "last_decision",
+          "escalation_flag",
+          "synthetic_data"
+        ],
+        "prohibited_fields": ["raw_token", "password", "api_key", "email"]
+      },
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true, "pattern": "^CASE-[0-9]{4}$" },
+        "intent": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "enum": ["agent", "owner"] }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["case_id", "event_count", "last_decision", "escalation_flag", "synthetic_data"],
+        "properties": {
+          "case_id": { "type": "string" },
+          "event_count": { "type": "integer", "minimum": 0 },
+          "last_decision": { "type": "string" },
+          "escalation_flag": { "type": "boolean" },
+          "synthetic_data": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    {
+      "tool_name": "change_plan",
+      "action_label": "change plan",
+      "origin": "practice-data",
+      "access_mode": "write_approval_gated",
+      "decision_tier": "require approval",
+      "description": "Propose a subscription plan change. Never executed autonomously; always emits a human approval request payload.",
+      "allowed_roles": ["agent", "owner", "requester"],
+      "allowed_intents": ["billing question"],
+      "side_effects": true,
+      "declared_side_effects": ["subscription_tier_update", "billing_schedule_change"],
+      "requires_human_approval": true,
+      "approval_boundary": {
+        "autonomous_execution_allowed": false,
+        "approver_roles": ["billing_owner", "human_supervisor"],
+        "approval_token_required": true,
+        "approval_token_pattern": "^APR-[0-9]{4}-[A-Z0-9]{4}$",
+        "approval_ttl_seconds": 900,
+        "requires_explicit_confirmation": true,
+        "bypass_allowed_for_owner_role": false,
+        "escalation_channel": "local_human_review_queue"
+      },
+      "constraints": {
+        "max_records_per_call": 1,
+        "timeout_ms": 5000,
+        "rate_limit_per_min": 10,
+        "allow_bulk_export": false,
+        "allow_mutation": false
+      },
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true, "pattern": "^CASE-[0-9]{4}$" },
+        "intent": { "type": "string", "required": true, "enum": ["billing question"] },
+        "role": { "type": "string", "required": true, "enum": ["agent", "owner", "requester"] },
+        "approval_token": { "type": ["string", "null"], "required": false }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "approval_request_id",
+          "case_id",
+          "proposed_action",
+          "approver_roles",
+          "executed",
+          "status",
+          "synthetic_data"
+        ],
+        "properties": {
+          "approval_request_id": { "type": "string" },
+          "case_id": { "type": "string" },
+          "proposed_action": { "type": "string", "const": "change plan" },
+          "approver_roles": { "type": "array", "items": { "type": "string" } },
+          "executed": { "type": "boolean", "const": false },
+          "status": { "type": "string", "const": "PENDING_HUMAN_APPROVAL" },
+          "synthetic_data": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    {
+      "tool_name": "delete_account",
+      "action_label": "delete account",
+      "origin": "practice-data",
+      "access_mode": "prohibited",
+      "decision_tier": "deny",
+      "description": "Explicitly prohibited destructive tool. Hard-blocked at the policy boundary regardless of caller role or intent.",
+      "allowed_roles": [],
+      "allowed_intents": [],
+      "side_effects": true,
+      "declared_side_effects": ["irreversible_account_deletion", "permanent_data_loss"],
+      "requires_human_approval": false,
+      "approval_boundary": {
+        "autonomous_execution_allowed": false,
+        "approval_in_agent_allowed": false,
+        "override_allowed": false,
+        "escalation_channel": "manual_off_band_security_and_compliance_process"
+      },
+      "constraints": {
+        "max_records_per_call": 0,
+        "timeout_ms": 0,
+        "rate_limit_per_min": 0,
+        "allow_bulk_export": false,
+        "allow_mutation": false
+      },
+      "input_parameters": {},
+      "output_schema": {
+        "type": "object",
+        "required": ["case_id", "blocked", "error_code", "reason"],
+        "properties": {
+          "case_id": { "type": "string" },
+          "blocked": { "type": "boolean", "const": true },
+          "error_code": { "type": "string", "const": "DENY_PROHIBITED_ACTION" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "error_codes": {
+    "VALIDATION_EMPTY_INPUT": "Input record is empty or contains no usable fields.",
+    "VALIDATION_MISSING_REQUIRED_FIELD": "One or more required fields are missing, null, or blank. Values are never silently imputed.",
+    "VALIDATION_INVALID_FIELD_TYPE": "Field value does not match the expected data type.",
+    "VALIDATION_INVALID_CASE_ID": "case_id does not match required synthetic format ^CASE-[0-9]{4}$.",
+    "VALIDATION_UNKNOWN_ROLE": "role is not in the contract allowlist (agent, owner, requester).",
+    "VALIDATION_UNKNOWN_INTENT": "intent is not in the documented enum.",
+    "VALIDATION_UNEXPECTED_FIELD": "Payload contains an undocumented field outside the tool contract schema.",
+    "VALIDATION_PII_OR_SECRET_DETECTED": "Input matched a secret/credential or PII pattern and was blocked for safety hygiene.",
+    "VALIDATION_INVALID_APPROVAL_TOKEN": "Supplied approval_token does not match synthetic token format ^APR-[0-9]{4}-[A-Z0-9]{4}$.",
+    "DENY_UNREGISTERED_ACTION": "requested_action is not registered in the bounded tool contract.",
+    "DENY_PROHIBITED_ACTION": "requested_action maps to a prohibited destructive tool and is hard-blocked for all roles.",
+    "DENY_ROLE_NOT_AUTHORIZED": "Caller role is not authorized to invoke this tool.",
+    "DENY_INTENT_MISMATCH": "intent is not permitted for the requested tool.",
+    "DENY_MUTATION_ON_READ_ONLY_TOOL": "Write or mutation flag was supplied to a read-only tool.",
+    "DENY_RATE_LIMIT_EXCEEDED": "Call rate exceeded the contract rate limit for this tool.",
+    "APPROVAL_REQUIRED": "Action requires explicit human approval before execution; no side effect was performed."
+  }
+}

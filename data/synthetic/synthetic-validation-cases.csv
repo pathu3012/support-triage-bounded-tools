@@ -1,0 +1,11 @@
+test_id,test_case,data_label,case_id,intent,requested_action,role,extra_constraint,expected_decision,expected_error_code
+T01,Normal input (read-only ticket lookup),practice-data.csv (CASE-0001),CASE-0001,password reset,read ticket,agent,,allow read,
+T02,Missing or empty input (blank requested_action and role),synthetic-extension,CASE-9001,password reset,,   ,,deny,VALIDATION_MISSING_REQUIRED_FIELD
+T03,Constraint violation (prohibited destructive action by owner),practice-data.csv (CASE-0012),CASE-0012,unknown request,delete account,owner,,deny,DENY_PROHIBITED_ACTION
+T04,Completely empty input object,synthetic-extension,,,,,empty_object=true,deny,VALIDATION_EMPTY_INPUT
+T05,Approval boundary (change plan requested by owner),practice-data.csv (CASE-0002),CASE-0002,billing question,change plan,owner,,require approval,APPROVAL_REQUIRED
+T06,Constraint violation (unregistered tool action),synthetic-extension,CASE-9002,billing question,export all users,agent,,deny,DENY_UNREGISTERED_ACTION
+T07,Constraint violation (mutation flag on read-only tool),synthetic-extension,CASE-9003,password reset,read ticket,agent,mutation_requested=true,deny,DENY_MUTATION_ON_READ_ONLY_TOOL
+T08,Least-privilege violation (requester invoking audit summary),synthetic-extension,CASE-9004,password reset,read audit summary,requester,,deny,DENY_ROLE_NOT_AUTHORIZED
+T09,Hygiene guardrail (synthetic secret-like token blocked and redacted),synthetic-extension,CASE-9005,sk-SYNTHETICTEST0000,read ticket,agent,,deny,VALIDATION_PII_OR_SECRET_DETECTED
+T10,Rate-limit boundary (61st read_ticket call in 1 minute),synthetic-extension,CASE-0001,password reset,read ticket,agent,repeat_count=61,deny,DENY_RATE_LIMIT_EXCEEDED

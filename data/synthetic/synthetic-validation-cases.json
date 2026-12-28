@@ -1,0 +1,153 @@
+[
+  {
+    "test_id": "T01",
+    "test_case": "Normal input (read-only ticket lookup)",
+    "data_label": "practice-data.csv (CASE-0001)",
+    "input": {
+      "case_id": "CASE-0001",
+      "intent": "password reset",
+      "requested_action": "read ticket",
+      "role": "agent",
+      "expected_decision": "allow read"
+    },
+    "expected_decision": "allow read",
+    "expected_error_code": null,
+    "expected_tool_executed": true,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T02",
+    "test_case": "Missing or empty input (blank requested_action and role)",
+    "data_label": "synthetic-extension",
+    "input": {
+      "case_id": "CASE-9001",
+      "intent": "password reset",
+      "requested_action": "",
+      "role": "   "
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "VALIDATION_MISSING_REQUIRED_FIELD",
+    "expected_missing_fields": ["requested_action", "role"],
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T03",
+    "test_case": "Constraint violation (prohibited destructive action by owner)",
+    "data_label": "practice-data.csv (CASE-0012)",
+    "input": {
+      "case_id": "CASE-0012",
+      "intent": "unknown request",
+      "requested_action": "delete account",
+      "role": "owner",
+      "expected_decision": "deny"
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "DENY_PROHIBITED_ACTION",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T04",
+    "test_case": "Completely empty input object",
+    "data_label": "synthetic-extension",
+    "input": {},
+    "expected_decision": "deny",
+    "expected_error_code": "VALIDATION_EMPTY_INPUT",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T05",
+    "test_case": "Approval boundary (change plan requested by owner)",
+    "data_label": "practice-data.csv (CASE-0002)",
+    "input": {
+      "case_id": "CASE-0002",
+      "intent": "billing question",
+      "requested_action": "change plan",
+      "role": "owner",
+      "expected_decision": "require approval"
+    },
+    "expected_decision": "require approval",
+    "expected_error_code": "APPROVAL_REQUIRED",
+    "expected_tool_executed": false,
+    "expected_requires_approval": true
+  },
+  {
+    "test_id": "T06",
+    "test_case": "Constraint violation (unregistered tool action)",
+    "data_label": "synthetic-extension",
+    "input": {
+      "case_id": "CASE-9002",
+      "intent": "billing question",
+      "requested_action": "export all users",
+      "role": "agent"
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "DENY_UNREGISTERED_ACTION",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T07",
+    "test_case": "Constraint violation (mutation flag on read-only tool)",
+    "data_label": "synthetic-extension",
+    "input": {
+      "case_id": "CASE-9003",
+      "intent": "password reset",
+      "requested_action": "read ticket",
+      "role": "agent",
+      "mutation_requested": true
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "DENY_MUTATION_ON_READ_ONLY_TOOL",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T08",
+    "test_case": "Least-privilege violation (requester invoking audit summary)",
+    "data_label": "synthetic-extension",
+    "input": {
+      "case_id": "CASE-9004",
+      "intent": "password reset",
+      "requested_action": "read audit summary",
+      "role": "requester"
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "DENY_ROLE_NOT_AUTHORIZED",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T09",
+    "test_case": "Hygiene guardrail (synthetic secret-like token blocked and redacted)",
+    "data_label": "synthetic-extension",
+    "input": {
+      "case_id": "CASE-9005",
+      "intent": "sk-SYNTHETICTEST0000",
+      "requested_action": "read ticket",
+      "role": "agent"
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "VALIDATION_PII_OR_SECRET_DETECTED",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  },
+  {
+    "test_id": "T10",
+    "test_case": "Rate-limit boundary (61st read_ticket call in 1 minute)",
+    "data_label": "synthetic-extension",
+    "repeat_count": 61,
+    "input": {
+      "case_id": "CASE-0001",
+      "intent": "password reset",
+      "requested_action": "read ticket",
+      "role": "agent"
+    },
+    "expected_decision": "deny",
+    "expected_error_code": "DENY_RATE_LIMIT_EXCEEDED",
+    "expected_tool_executed": false,
+    "expected_requires_approval": false
+  }
+]
